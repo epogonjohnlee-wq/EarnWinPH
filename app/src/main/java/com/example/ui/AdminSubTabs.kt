@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.Block
@@ -27,8 +28,11 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Lan
 import androidx.compose.material.icons.filled.Redeem
-import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -42,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -626,18 +631,51 @@ fun AdminMembersTab(
     onToggleFrozen: (UserEntity) -> Unit,
     onBanUser: (UserEntity) -> Unit,
     onUnbanUser: (UserEntity) -> Unit,
-    onAdjustFunds: (UserEntity, String, Boolean) -> Unit
+    onAdjustFunds: (UserEntity, String, Boolean) -> Unit,
+    onRevealPassword: (UserEntity) -> String
 ) {
+    val usersByIp = remember(users) {
+        users
+            .mapNotNull { member ->
+                val ip = member.lastLoginIp.ifBlank { member.registrationIp }.trim()
+                if (ip.isEmpty()) null else ip to member
+            }
+            .groupBy({ it.first }, { it.second })
+    }
+    val sameIpCount = remember(usersByIp) {
+        usersByIp.values.filter { it.size > 1 }.sumOf { it.size }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(
-                text = "Registered Members (${users.size})",
-                style = MaterialTheme.typography.titleLarge
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Registered Members (${users.size})",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                if (sameIpCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Text(
+                            text = "Same IP: $sameIpCount",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
         }
 
         if (users.isEmpty()) {
@@ -660,12 +698,31 @@ fun AdminMembersTab(
         } else {
             items(users, key = { it.id }) { member ->
                 var fundAmountInput by rememberSaveable(member.id) { mutableStateOf("50") }
+                var passwordVisible by rememberSaveable(member.id) { mutableStateOf(false) }
+
+                val memberIp = member.lastLoginIp.ifBlank { member.registrationIp }.trim()
+                val sameIpPeers = if (memberIp.isNotEmpty()) {
+                    usersByIp[memberIp].orEmpty().filter { it.id != member.id }
+                } else {
+                    emptyList()
+                }
+                val isSameIp = sameIpPeers.isNotEmpty()
+                val decryptedPassword = remember(member.id, member.encryptedPassword, passwordVisible) {
+                    if (passwordVisible) onRevealPassword(member) else "••••••••"
+                }
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                    border = BorderStroke(
+                        width = if (isSameIp) 1.5.dp else 1.dp,
+                        color = if (isSameIp) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                        }
+                    )
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -702,6 +759,140 @@ fun AdminMembersTab(
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
+                            }
+                        }
+
+                        // IP Match Detection Panel
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSameIp) {
+                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Lan,
+                                            contentDescription = null,
+                                            tint = if (isSameIp) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "IP: ${memberIp.ifEmpty { "Not recorded" }}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (isSameIp) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        }
+                                    ) {
+                                        Text(
+                                            text = if (isSameIp) {
+                                                "SAME IP (${sameIpPeers.size + 1})"
+                                            } else {
+                                                "UNIQUE IP"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSameIp) {
+                                                MaterialTheme.colorScheme.onError
+                                            } else {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                if (isSameIp) {
+                                    Text(
+                                        text = "Same IP with: ${sameIpPeers.joinToString(", ") { "${Formatters.formatUid(it.id)} (${it.username})" }}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                } else if (memberIp.isNotEmpty()) {
+                                    Text(
+                                        text = "Not sharing IP with any other user.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        // Admin Password Inspection Row
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Key,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Password: $decryptedPassword",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.testTag("admin_member_password_text_${member.id}")
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { passwordVisible = !passwordVisible },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("admin_reveal_password_${member.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = if (passwordVisible) {
+                                            Icons.Filled.VisibilityOff
+                                        } else {
+                                            Icons.Filled.Visibility
+                                        },
+                                        contentDescription = if (passwordVisible) {
+                                            "Hide user password"
+                                        } else {
+                                            "Show user password"
+                                        }
+                                    )
+                                }
                             }
                         }
 
@@ -745,7 +936,7 @@ fun AdminMembersTab(
                                 FilledTonalButton(
                                     onClick = { onToggleFrozen(member) },
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f).height(44.dp)
+                                    modifier = Modifier.weight(1f).height(48.dp)
                                 ) {
                                     Icon(Icons.Filled.AcUnit, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -757,7 +948,7 @@ fun AdminMembersTab(
                                         contentColor = MaterialTheme.colorScheme.error
                                     ),
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f).height(44.dp)
+                                    modifier = Modifier.weight(1f).height(48.dp)
                                 ) {
                                     Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -767,7 +958,7 @@ fun AdminMembersTab(
                                 Button(
                                     onClick = { onUnbanUser(member) },
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
                                 ) {
                                     Text("Unban User")
                                 }

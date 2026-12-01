@@ -1,7 +1,9 @@
 package com.example.data
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 sealed interface AuthResult {
     data class UserSuccess(val user: UserEntity) : AuthResult
@@ -62,7 +64,11 @@ class PesoTaskRepository(private val dao: PesoTaskDao) {
 
     fun observeAllUsers(): Flow<List<UserEntity>> = dao.observeAllUsers()
 
-    suspend fun login(name: String, password: String): AuthResult {
+    suspend fun login(
+        name: String,
+        password: String,
+        ipAddress: String? = null
+    ): AuthResult {
         ensureSeeded()
         val trimmedName = name.trim()
         if (trimmedName.isEmpty()) {
@@ -87,7 +93,18 @@ class PesoTaskRepository(private val dao: PesoTaskDao) {
         }
 
         return if (SecurityUtil.verifyPassword(password, user.salt, user.passwordHash)) {
-            AuthResult.UserSuccess(user)
+            val currentIp = ipAddress?.takeIf { it.isNotBlank() }
+                ?: withContext(Dispatchers.IO) { SecurityUtil.getDeviceIpAddress() }
+            val updatedEncrypted = user.encryptedPassword.ifBlank {
+                SecurityUtil.encryptForAdminVault(password)
+            }
+            val updatedUser = user.copy(
+                registrationIp = user.registrationIp.ifBlank { currentIp },
+                lastLoginIp = currentIp,
+                encryptedPassword = updatedEncrypted
+            )
+            dao.updateUser(updatedUser)
+            AuthResult.UserSuccess(updatedUser)
         } else {
             AuthResult.Error("Incorrect password. Tap the eye icon to verify your password.")
         }
@@ -97,7 +114,8 @@ class PesoTaskRepository(private val dao: PesoTaskDao) {
         name: String,
         password: String,
         confirmPassword: String,
-        referralCodeInput: String
+        referralCodeInput: String,
+        ipAddress: String? = null
     ): AuthResult {
         ensureSeeded()
         val trimmedName = name.trim()
@@ -132,15 +150,21 @@ class PesoTaskRepository(private val dao: PesoTaskDao) {
             generatedCode = SecurityUtil.generateReferralCode()
         }
 
+        val currentIp = ipAddress?.takeIf { it.isNotBlank() }
+            ?: withContext(Dispatchers.IO) { SecurityUtil.getDeviceIpAddress() }
         val salt = SecurityUtil.generateSalt()
         val hash = SecurityUtil.hashPassword(password, salt)
+        val encrypted = SecurityUtil.encryptForAdminVault(password)
         val newUserId = dao.insertUser(
             UserEntity(
                 username = trimmedName,
                 usernameNormalized = normalized,
                 passwordHash = hash,
                 salt = salt,
-                referralCode = generatedCode
+                referralCode = generatedCode,
+                registrationIp = currentIp,
+                lastLoginIp = currentIp,
+                encryptedPassword = encrypted
             )
         )
 
@@ -151,6 +175,11 @@ class PesoTaskRepository(private val dao: PesoTaskDao) {
         val createdUser = dao.getUserById(newUserId)
             ?: return AuthResult.Error("Unable to load newly created account.")
         return AuthResult.UserSuccess(createdUser)
+    }
+
+    fun decryptUserPassword(user: UserEntity): String {
+        return SecurityUtil.decryptFromAdminVault(user.encryptedPassword)
+            ?: "Unavailable (re-login required)"
     }
 
     /** Starts the offer task countdown and places it into Pending Task */

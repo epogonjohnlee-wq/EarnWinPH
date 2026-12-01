@@ -70,7 +70,8 @@ fun UserDashboardScreen(
     onSubmitScreenshot: (OfferTaskEntity, String, () -> Unit) -> Unit,
     onExpired: (UserTaskEntity) -> Unit,
     onClaimRewardCode: (String, () -> Unit) -> Unit,
-    onRequestWithdrawal: (Long, String, () -> Unit) -> Unit
+    onRequestWithdrawal: (Long, String, () -> Unit) -> Unit,
+    onLogout: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
@@ -245,7 +246,8 @@ fun UserDashboardScreen(
                             UserTab.ACCOUNT_CASHOUT -> AccountCashOutTab(
                                 uiState = uiState,
                                 onClaimRewardCode = onClaimRewardCode,
-                                onRequestWithdrawal = onRequestWithdrawal
+                                onRequestWithdrawal = onRequestWithdrawal,
+                                onLogout = onLogout
                             )
                         }
                     }

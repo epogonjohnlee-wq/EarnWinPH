@@ -43,6 +43,9 @@ data class UserEntity(
     val balanceCentavos: Long = 0L,
     val totalEarnedCentavos: Long = 0L,
     val totalWithdrawnCentavos: Long = 0L,
+    val registrationIp: String = "",
+    val lastLoginIp: String = "",
+    val encryptedPassword: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
 

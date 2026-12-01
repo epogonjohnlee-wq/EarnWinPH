@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
@@ -111,7 +112,9 @@ fun AdminDashboardScreen(
     onBanUser: (UserEntity) -> Unit,
     onUnbanUser: (UserEntity) -> Unit,
     onAdjustUserFunds: (UserEntity, String, Boolean) -> Unit,
-    onResolveWithdrawal: (withdrawalId: Long, approve: Boolean) -> Unit
+    onResolveWithdrawal: (withdrawalId: Long, approve: Boolean) -> Unit,
+    onRevealPassword: (UserEntity) -> String,
+    onLogout: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by rememberSaveable { mutableStateOf(AdminTab.PAYMENTS) }
@@ -159,6 +162,29 @@ fun AdminDashboardScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
+                    }
+                },
+                actions = {
+                    OutlinedButton(
+                        onClick = onLogout,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .padding(end = 10.dp)
+                            .height(48.dp)
+                            .testTag("admin_logout_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = "Log Out",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Log Out", style = MaterialTheme.typography.labelLarge)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -232,7 +258,8 @@ fun AdminDashboardScreen(
                         onToggleFrozen = onToggleUserFrozen,
                         onBanUser = onBanUser,
                         onUnbanUser = onUnbanUser,
-                        onAdjustFunds = onAdjustUserFunds
+                        onAdjustFunds = onAdjustUserFunds,
+                        onRevealPassword = onRevealPassword
                     )
                 }
             }

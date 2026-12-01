@@ -190,6 +190,15 @@ class MainViewModel(
         _selectedUserTab.value = tab
     }
 
+    fun logout() {
+        _selectedUserTab.value = UserTab.OFFER_TASK
+        _authState.update { it.copy(errorMessage = null, isSubmitting = false) }
+        _session.value = AppSession.AuthPortal
+    }
+
+    fun revealUserPassword(user: UserEntity): String =
+        repository.decryptUserPassword(user)
+
     fun submitLogin(name: String, password: String) {
         viewModelScope.launch {
             _authState.update { it.copy(isSubmitting = true, errorMessage = null) }

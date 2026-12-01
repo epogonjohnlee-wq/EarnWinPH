@@ -141,6 +141,29 @@ class PesoTaskRepositoryTest {
         assertEquals(TaskStatus.EXPIRED, repository.observeUserTasks(user.id).first().first().status)
     }
 
+    @Test
+    fun `user IP tracking detects same vs unique IP and admin can decrypt user password`() = runBlocking {
+        val u1 = (repository.register("User One", "secret11", "secret11", "", ipAddress = "192.168.1.50") as AuthResult.UserSuccess).user
+        val u2 = (repository.register("User Two", "secret22", "secret22", "", ipAddress = "192.168.1.50") as AuthResult.UserSuccess).user
+        val u3 = (repository.register("User Three", "secret33", "secret33", "", ipAddress = "10.0.2.15") as AuthResult.UserSuccess).user
+
+        assertEquals("192.168.1.50", u1.lastLoginIp)
+        assertEquals("192.168.1.50", u2.lastLoginIp)
+        assertEquals("10.0.2.15", u3.lastLoginIp)
+
+        // Login updates lastLoginIp
+        val u3Relogin = (repository.login("User Three", "secret33", ipAddress = "10.0.2.99") as AuthResult.UserSuccess).user
+        assertEquals("10.0.2.99", u3Relogin.lastLoginIp)
+        assertEquals("10.0.2.15", u3Relogin.registrationIp)
+
+        // Admin decrypts stored user passwords while Room holds encrypted blob & salted hash
+        assertTrue(u1.passwordHash != "secret11")
+        assertTrue(u1.encryptedPassword.isNotBlank() && u1.encryptedPassword != "secret11")
+        assertEquals("secret11", repository.decryptUserPassword(u1))
+        assertEquals("secret22", repository.decryptUserPassword(u2))
+        assertEquals("secret33", repository.decryptUserPassword(u3Relogin))
+    }
+
     private class FakePesoTaskDao : PesoTaskDao {
         private val users = MutableStateFlow<List<UserEntity>>(emptyList())
         private val offerTasks = MutableStateFlow<List<OfferTaskEntity>>(emptyList())

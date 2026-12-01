@@ -64,7 +64,8 @@ class MainActivity : ComponentActivity() {
                             onSubmitScreenshot = viewModel::submitTaskScreenshot,
                             onExpired = viewModel::markTaskExpiredIfNeeded,
                             onClaimRewardCode = viewModel::claimRewardCode,
-                            onRequestWithdrawal = viewModel::requestWithdrawal
+                            onRequestWithdrawal = viewModel::requestWithdrawal,
+                            onLogout = viewModel::logout
                         )
 
                         AppSession.AdminDashboard -> AdminDashboardScreen(
@@ -82,7 +83,9 @@ class MainActivity : ComponentActivity() {
                             onBanUser = viewModel::banUser,
                             onUnbanUser = viewModel::unbanUser,
                             onAdjustUserFunds = viewModel::adjustUserFunds,
-                            onResolveWithdrawal = viewModel::resolveWithdrawal
+                            onResolveWithdrawal = viewModel::resolveWithdrawal,
+                            onRevealPassword = viewModel::revealUserPassword,
+                            onLogout = viewModel::logout
                         )
                     }
                 }
