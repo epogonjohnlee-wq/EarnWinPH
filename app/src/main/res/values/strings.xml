@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">EARNWINPH</string>
+    <string name="tagline">Complete tasks, invite friends, cash out in Pesos</string>
+    <string name="nav_offer_task">Offer Task</string>
+    <string name="nav_pending_task">Pending Task</string>
+    <string name="nav_referral">Referral</string>
+    <string name="nav_account_cashout">Account / Cash Out</string>
+    <string name="login_tab">Log In</string>
+    <string name="register_tab">Register</string>
+    <string name="username_label">Name / Username</string>
+    <string name="password_label">Password</string>
+    <string name="confirm_password_label">Confirm Password</string>
+    <string name="referral_optional_label">Referral Code (Optional)</string>
+    <string name="show_password_desc">Show password</string>
+    <string name="hide_password_desc">Hide password</string>
+    <string name="admin_console_title">Administration Console</string>
+    <string name="admin_payment_settings_title">Payment Configuration</string>
+    <string name="payment_name_label">Payment Name (e.g. GCash, Maya)</string>
+    <string name="save_payment_settings">Save Payment Settings</string>
+</resources>

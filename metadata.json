@@ -1,0 +1,6 @@
+{
+  "name": "EARNWINPH",
+  "description": "Complete tasks, track pending tasks, earn referral commissions, and withdraw rewards in Philippine Pesos with configurable admin payment settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
